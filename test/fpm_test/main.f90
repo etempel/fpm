@@ -18,6 +18,7 @@ program fpm_testing
     use test_features, only : collect_features
     use test_find,     only : collect_find
     use test_meta_probe_cache, only : collect_meta_probe_cache
+    use test_git, only : collect_git
 
     implicit none
     integer :: stat, is
@@ -43,7 +44,8 @@ program fpm_testing
         & new_testsuite("fpm_os", collect_os), &
         & new_testsuite("fpm_compiler", collect_compiler), &
         & new_testsuite("fpm_find", collect_find), &
-        & new_testsuite("fpm_meta_probe_cache", collect_meta_probe_cache) &
+        & new_testsuite("fpm_meta_probe_cache", collect_meta_probe_cache), &
+        & new_testsuite("fpm_git", collect_git) &
         & ]
 
     call get_argument(1, suite_name)
