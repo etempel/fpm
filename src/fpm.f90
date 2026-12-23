@@ -24,6 +24,7 @@ use fpm_targets, only: targets_from_sources, build_target_t, build_target_ptr, &
 use fpm_manifest, only : get_package_data, package_config_t
 use fpm_manifest_platform, only: platform_config_t
 use fpm_meta, only : resolve_metapackages
+use fpm_meta_probe_cache, only : PROBE_CACHE_FILE
 use fpm_error, only : error_t, fatal_error, fpm_stop
 use fpm_toml, only: name_is_json
 use, intrinsic :: iso_fortran_env, only : stdin => input_unit, &
@@ -843,7 +844,7 @@ subroutine cmd_run(settings,test)
 end subroutine cmd_run
 
 subroutine delete_skip(is_unix, build_dir)
-    !> delete directories in the build folder, skipping dependencies
+    !> delete directories in the build folder, skipping dependencies, and the record of probes
     logical, intent(in) :: is_unix
     character(len=*), intent(in) :: build_dir
     character(len=:), allocatable :: dir
@@ -856,6 +857,8 @@ subroutine delete_skip(is_unix, build_dir)
             if (.not.str_ends_with(dir,'dependencies')) call os_delete_dir(is_unix, dir)
         end if
     end do
+    if (exists(join_path(build_dir, PROBE_CACHE_FILE))) &
+        call delete_file(join_path(build_dir, PROBE_CACHE_FILE))
 end subroutine delete_skip
 
 !> Delete targets of a specific scope with given description

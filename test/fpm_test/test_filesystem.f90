@@ -3,7 +3,7 @@ module test_filesystem
     use fpm_filesystem, only: basename, canon_path, is_dir, mkdir, os_delete_dir, &
                               join_path, is_absolute_path, get_home, &
                               delete_file, read_lines, get_temp_filename, &
-                              command_program, command_not_found, getfile, run
+                              command_program, command_not_found, getfile, run, file_stamp
     use fpm_environment, only: OS_WINDOWS, get_os_type, os_is_unix
     use fpm_strings, only: string_t, split_lines_first_last, glob
     implicit none
@@ -35,7 +35,8 @@ contains
             & new_unittest("getfile", test_getfile), &
             & new_unittest("delete-file", test_delete_file), &
             & new_unittest("run-exit-status", test_run_exit_status), &
-            & new_unittest("get-temp-filename-prefix", test_get_temp_filename_prefix) &
+            & new_unittest("get-temp-filename-prefix", test_get_temp_filename_prefix), &
+            & new_unittest("file-stamp", test_file_stamp) &
             ]
 
     end subroutine collect_filesystem
@@ -727,5 +728,50 @@ contains
         end if
 
     end subroutine test_get_temp_filename_prefix
+
+    !> A file's stamp holds its size, follows its contents, and is empty for a missing file
+    subroutine test_file_stamp(error)
+
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        character(:), allocatable :: path, before, after
+        integer :: unit
+
+        path = get_temp_filename()
+        open (newunit=unit, file=path, status='replace', access='stream', action='write')
+        write (unit) "abc"
+        close (unit)
+
+        before = file_stamp(path)
+        if (len(before) == 0) then
+            call test_failed(error, "an existing file should have a stamp")
+            return
+        end if
+        if (index(before, "3:") /= 1) then
+            call test_failed(error, "the stamp should start with the file's size, 3 bytes: "//before)
+            return
+        end if
+        if (file_stamp(path) /= before) then
+            call test_failed(error, "an unchanged file should keep its stamp")
+            return
+        end if
+
+        open (newunit=unit, file=path, status='replace', access='stream', action='write')
+        write (unit) "abcdef"
+        close (unit)
+        after = file_stamp(path)
+        if (after == before) then
+            call test_failed(error, "a rewritten file of another size should change its stamp")
+            return
+        end if
+
+        call delete_file(path)
+        if (len(file_stamp(path)) /= 0) then
+            call test_failed(error, "a missing file should have an empty stamp")
+            return
+        end if
+
+    end subroutine test_file_stamp
 
 end module test_filesystem

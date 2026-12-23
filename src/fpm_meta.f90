@@ -52,17 +52,19 @@ module fpm_meta
     contains
 
     !> Initialize a metapackage from the given name
-    subroutine init_from_request(this,request,compiler,all_meta,error)
+    subroutine init_from_request(this,request,compiler,all_meta,build_dir,error)
         class(metapackage_t), intent(inout) :: this
         type(metapackage_request_t), intent(in) :: request
         type(compiler_t), intent(in) :: compiler
         !> Pass a list of all metapackage requests so dependencies can be sorted out
         type(metapackage_request_t), intent(in) :: all_meta(:)
+        !> Build directory, where a metapackage may keep what it probed
+        character(len=*), intent(in) :: build_dir
         type(error_t), allocatable, intent(out) :: error
 
         !> Initialize metapackage by name
         select case(request%name)
-            case("openmp");  call init_openmp (this,compiler,all_meta,error)
+            case("openmp");  call init_openmp (this,compiler,all_meta,build_dir,error)
             case("stdlib");  call init_stdlib (this,compiler,all_meta,error)
             case("minpack"); call init_minpack(this,compiler,all_meta,error)
             case("mpi");     call init_mpi    (this,compiler,all_meta,error)
@@ -119,7 +121,7 @@ module fpm_meta
         type(metapackage_request_t), allocatable :: requested(:)
         type(metapackage_config_t) :: all_meta
         type(package_config_t) :: dep_pkg
-        character(len=:), allocatable :: manifest_path
+        character(len=:), allocatable :: manifest_path, build_dir
 
         ! Dependencies are added to the package config, so they're properly resolved
         ! into the dependency tree later.
@@ -149,9 +151,12 @@ module fpm_meta
         requested = all_meta%get_requests()
         if (size(requested) < 1) return
 
+        build_dir = ''
+        if (allocated(model%build_dir)) build_dir = model%build_dir
+
         do i = 1, size(requested)
 
-            call init_from_request(meta, requested(i), model%compiler, requested, error)
+            call init_from_request(meta, requested(i), model%compiler, requested, build_dir, error)
             if (allocated(error)) return
 
             call add_metapackage_model(model, package, settings, meta, error)
