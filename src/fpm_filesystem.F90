@@ -52,6 +52,12 @@ module fpm_filesystem
             integer(kind=c_int) :: r
         end function c_is_dir
 
+        function c_exists(path) result(r) bind(c, name="c_exists")
+            import c_char, c_int
+            character(kind=c_char), intent(in) :: path(*)
+            integer(kind=c_int) :: r
+        end function c_exists
+
         function c_file_stamp(path, size, mtime) result(r) bind(c, name="c_file_stamp")
             import c_char, c_int, c_long_long
             character(kind=c_char), intent(in) :: path(*)
@@ -719,11 +725,17 @@ end subroutine list_files
 !> test if pathname already exists
 logical function exists(filename) result(r)
     character(len=*), intent(in) :: filename
+
+#ifndef FPM_BOOTSTRAP
+    ! Not INQUIRE: with NAG 7.2 it may crash while another build thread opens or closes a file
+    r = c_exists(filename(1:len_trim(filename))//c_null_char) /= 0
+#else
     inquire(file=filename, exist=r)
 
     !> Directories are not files for the Intel compilers. If so, also use this compiler-dependent extension
 #if defined(__INTEL_COMPILER)
     if (.not.r) inquire(directory=filename, exist=r)
+#endif
 #endif
 
 end function

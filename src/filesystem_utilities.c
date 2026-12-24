@@ -22,6 +22,7 @@ extern char **environ;
 #define _WIN32_WINNT 0x0600
 #endif
 #include <windows.h>
+#include <io.h>
 #include <stdlib.h>
 #include <string.h>
 #endif
@@ -38,6 +39,19 @@ int c_is_dir(const char *path)
     struct stat m;
     int r = stat(path, &m);
     return r == 0 && S_ISDIR(m.st_mode);
+}
+
+/// @brief Whether a file or directory exists. Safe to call from several threads.
+///
+/// @param path Null-terminated path.
+/// @return 1 if it exists, otherwise 0.
+int c_exists(const char *path)
+{
+#ifdef _WIN32
+    return _access(path, 0) == 0;
+#else
+    return access(path, F_OK) == 0;
+#endif
 }
 
 /// @brief Size and modification time of a file, following symbolic links.

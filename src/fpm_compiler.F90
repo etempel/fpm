@@ -1891,11 +1891,9 @@ subroutine make_archive(self, output, args, log_file, stat, dry_run)
                     character(kind=c_char), intent(in) :: path(*)
                 end function c_remove
             end interface
-            logical :: exist
             integer :: iostat
             iostat = 0
-            inquire(file=file, exist=exist)
-            if (exist) iostat = c_remove(file//c_null_char)
+            if (exists(file)) iostat = c_remove(file//c_null_char)
             if (present(stat)) stat = iostat
         end subroutine delete_file_safe
 end subroutine make_archive

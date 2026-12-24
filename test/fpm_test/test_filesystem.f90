@@ -3,7 +3,8 @@ module test_filesystem
     use fpm_filesystem, only: basename, canon_path, is_dir, mkdir, os_delete_dir, &
                               join_path, is_absolute_path, get_home, &
                               delete_file, read_lines, get_temp_filename, &
-                              command_program, command_not_found, getfile, run, file_stamp
+                              command_program, command_not_found, getfile, run, file_stamp, &
+                              exists
     use fpm_environment, only: OS_WINDOWS, get_os_type, os_is_unix
     use fpm_strings, only: string_t, split_lines_first_last, glob
     implicit none
@@ -36,7 +37,8 @@ contains
             & new_unittest("delete-file", test_delete_file), &
             & new_unittest("run-exit-status", test_run_exit_status), &
             & new_unittest("get-temp-filename-prefix", test_get_temp_filename_prefix), &
-            & new_unittest("file-stamp", test_file_stamp) &
+            & new_unittest("file-stamp", test_file_stamp), &
+            & new_unittest("exists", test_exists) &
             ]
 
     end subroutine collect_filesystem
@@ -773,5 +775,44 @@ contains
         end if
 
     end subroutine test_file_stamp
+
+    !> Files and directories exist, also when the name has trailing blanks
+    subroutine test_exists(error)
+
+        !> Error handling
+        type(error_t), allocatable, intent(out) :: error
+
+        character(:), allocatable :: path
+        integer :: unit
+
+        path = get_temp_filename()
+        if (exists(path)) then
+            call test_failed(error, "a file that was not made yet should not exist")
+            return
+        end if
+
+        open (newunit=unit, file=path, status='replace')
+        close (unit)
+        if (.not.exists(path) .or. .not.exists(path//"  ")) then
+            call test_failed(error, "a file should exist after it was made")
+            return
+        end if
+
+        call delete_file(path)
+        if (exists(path)) then
+            call test_failed(error, "a deleted file should not exist")
+            return
+        end if
+
+        call mkdir(path, echo=.false.)
+        if (.not.exists(path)) then
+            call test_failed(error, "a directory should exist after it was made")
+            return
+        end if
+        call os_delete_dir(os_is_unix(), path, echo=.false.)
+
+        if (exists("")) call test_failed(error, "an empty name should not exist")
+
+    end subroutine test_exists
 
 end module test_filesystem
