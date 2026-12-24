@@ -2,7 +2,7 @@
 module test_backend
     use testsuite, only : new_unittest, unittest_t, error_t, test_failed
     use test_module_dependencies, only: operator(.in.)
-    use fpm_filesystem, only: exists, mkdir, get_temp_filename
+    use fpm_filesystem, only: exists, mkdir, get_temp_filename, delete_file
     use fpm_targets, only: build_target_t, build_target_ptr, &
                             FPM_TARGET_OBJECT, FPM_TARGET_ARCHIVE, FPM_TARGET_SHARED, &
                            add_target, add_dependency
@@ -39,6 +39,7 @@ contains
             & new_unittest("take-ready-target", test_take_ready_target), &
             & new_unittest("serialize-compile-commands", compile_commands_roundtrip), &
             & new_unittest("compile-commands-write", compile_commands_register_from_cmd), &
+            & new_unittest("compile-commands-long-file", compile_commands_long_file), &
             & new_unittest("compile-commands-register-string", compile_commands_register_from_string) &
             ]
 
@@ -758,6 +759,53 @@ contains
         if (allocated(error)) return        
          
     end subroutine compile_commands_roundtrip
+
+    !> Files of 64 KB or more are written in one piece, and a shorter table replaces a longer one
+    subroutine compile_commands_long_file(error)
+        type(error_t), allocatable, intent(out) :: error
+
+        integer, parameter :: n_flag(2) = [70000, 10]
+        type(compile_command_table_t) :: table, copy
+        type(compile_command_t) :: cmd
+        character(:), allocatable :: path
+        integer :: i, j, length
+
+        path = get_temp_filename()
+
+        do i = 1, size(n_flag)
+            cmd = compile_command_t(directory = string_t("/src"), &
+                                    arguments = [string_t("gfortran"), &
+                                                 string_t("-D"//repeat("x", n_flag(i))), &
+                                                 string_t("example.f90")], &
+                                    file = string_t("example.f90"))
+            call table%destroy()
+            call table%register(cmd, error)
+            if (allocated(error)) return
+
+            ! TOML, then JSON
+            do j = 1, 2
+                call table%dump(path, error, json=j==2)
+                if (allocated(error)) return
+                call copy%load(path, error, json=j==2)
+                if (allocated(error)) return
+                if (.not.(table == copy)) then
+                    call test_failed(error, "Command table differs after writing it to a file and reading it back")
+                    return
+                end if
+            end do
+
+            call table%write(path, error)
+            if (allocated(error)) return
+            inquire(file=path, size=length)
+            if (length < n_flag(i) .or. length > n_flag(i) + 1000) then
+                call test_failed(error, "Wrong size of the written compile_commands.json")
+                return
+            end if
+        end do
+
+        call delete_file(path)
+
+    end subroutine compile_commands_long_file
 
     subroutine compile_commands_register_from_cmd(error)
         type(error_t), allocatable, intent(out) :: error

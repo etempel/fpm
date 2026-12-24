@@ -220,7 +220,9 @@ contains
 
         integer :: unit
 
-        open (file=file, newunit=unit)
+        ! Stream access: with NAG 7.2, a write of 64 KB or more to a sequential file fails
+        open (file=file, newunit=unit, form='formatted', access='stream', action='write', &
+            & status='replace')
         call self%dump(unit, error, json)
         close (unit)
         if (allocated(error)) return

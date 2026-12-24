@@ -226,8 +226,10 @@ module fpm_compile_commands
         call cct_dump_array(self, array, error)
         if (allocated(error)) return
         
-        ! Open file and write to it
-        open(newunit=lun,file=filename,form='formatted',action='write',status='replace',iostat=stat)
+        ! Open file and write to it. Stream access: with NAG 7.2, a write of 64 KB or more
+        ! to a sequential file fails
+        open(newunit=lun,file=filename,form='formatted',access='stream',action='write', &
+             status='replace',iostat=stat)
         if (stat/=0) then 
             call fatal_error(error, 'cannot open file '//filename//' for writing')
             return
